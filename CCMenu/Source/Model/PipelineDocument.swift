@@ -11,11 +11,16 @@ struct PipelineDocument: FileDocument {
     static var readableContentTypes: [UTType] = [ .json ]
     
     private(set) var pipelines: [Pipeline] = []
-    
-    init(pipelines: [Pipeline]) {
+    // Passwords for CCTray feeds found in an imported file, keyed by feed URL.
+    // The keychain is not touched here; the caller decides what to do with them.
+    private(set) var passwords: [String: String] = [:]
+    private var includePasswords = false
+
+    init(pipelines: [Pipeline], includePasswords: Bool = false) {
         self.pipelines = pipelines
+        self.includePasswords = includePasswords
     }
-    
+
     init(url: URL) throws {
         guard url.startAccessingSecurityScopedResource() else { throw NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError) }
         defer { url.stopAccessingSecurityScopedResource() }
@@ -23,6 +28,11 @@ struct PipelineDocument: FileDocument {
         let decoder = JSONDecoder()
         let references = try decoder.decode([[String : String]].self, from: data)
         pipelines = references.compactMap({ Pipeline(reference: $0) })
+        for r in references {
+            if let url = r["feedUrl"], let password = r["password"], !password.isEmpty {
+                passwords[url] = password
+            }
+        }
     }
     
     init(configuration: ReadConfiguration) throws {
@@ -30,7 +40,15 @@ struct PipelineDocument: FileDocument {
     }
     
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        let references = pipelines.map({ $0.reference() })
+        var references = pipelines.map({ $0.reference() })
+        if includePasswords {
+            for (idx, pipeline) in pipelines.enumerated() {
+                guard pipeline.feed.type == .cctray else { continue }
+                if let password = ((try? Keychain.standard.getPassword(forURL: pipeline.feed.url)) ?? nil) {
+                    references[idx]["password"] = password
+                }
+            }
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let data = try encoder.encode(references)

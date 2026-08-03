@@ -16,6 +16,8 @@ final class ListViewState: ObservableObject {
     @Published var signInAtGitHubSheetSheetConfig = PipelineSheetConfig()
     @Published var isShowingImporter: Bool = false
     @Published var isShowingExporter: Bool = false
+    @Published var isShowingExportPasswordDialog: Bool = false
+    @Published var exportIncludesPasswords: Bool = false
     @Published var errorMessage: String? = nil
 }
 
@@ -103,10 +105,23 @@ struct PipelineListView: View {
                 self.viewState.errorMessage = error.localizedDescription
             }
         }
-        .fileExporter(isPresented: $viewState.isShowingExporter, document: model.exportPipelinesToDocument(selection: viewState.selection), contentType: .json, defaultFilename: "pipelines") { result in
+        .fileExporter(isPresented: $viewState.isShowingExporter, document: model.exportPipelinesToDocument(selection: viewState.selection, includePasswords: viewState.exportIncludesPasswords), contentType: .json, defaultFilename: "pipelines") { result in
             if case .failure(let error) = result {
                 self.viewState.errorMessage = error.localizedDescription
             }
+        }
+        .confirmationDialog("Include passwords?", isPresented: $viewState.isShowingExportPasswordDialog) {
+            Button("Include passwords") {
+                viewState.exportIncludesPasswords = true
+                viewState.isShowingExporter = true
+            }
+            Button("Don't include passwords") {
+                viewState.exportIncludesPasswords = false
+                viewState.isShowingExporter = true
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Some pipelines use CCTray feeds with authentication. Their passwords can be included in the exported file, where they will be stored in plain text.")
         }
         .alert("Error", isPresented: Binding(get: { viewState.errorMessage != nil }, set: { v in if !v { viewState.errorMessage = nil }})) {
             Button("OK") { }

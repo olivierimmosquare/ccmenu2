@@ -49,7 +49,12 @@ struct PipelineListMenu: View {
             viewState.isShowingImporter = true
         }
         Button("Export pipelines...") {
-            viewState.isShowingExporter = true
+            if model.canExportPasswords(selection: viewState.selection) {
+                viewState.isShowingExportPasswordDialog = true
+            } else {
+                viewState.exportIncludesPasswords = false
+                viewState.isShowingExporter = true
+            }
         }
         Divider()
         Button("Sign In at GitHub...") {

@@ -6,6 +6,7 @@
 
 import Foundation
 import Combine
+import os
 
 
 final class PipelineModel: ObservableObject {
@@ -90,6 +91,14 @@ final class PipelineModel: ObservableObject {
     func importPipelinesFromFile(url: URL) -> Error? {
         do {
             let document = try PipelineDocument(url: url)
+            for (urlString, password) in document.passwords {
+                do {
+                    try Keychain.standard.setPassword(password, forURL: urlString)
+                } catch {
+                    let logger = Logger(subsystem: Bundle.main.bundleIdentifier!, category: "application")
+                    logger.error("Error when storing imported password in keychain: \(error.localizedDescription, privacy: .public)")
+                }
+            }
             document.pipelines.forEach({ add(pipeline: $0) })
             return nil
         }
@@ -98,9 +107,17 @@ final class PipelineModel: ObservableObject {
         }
     }
 
-    func exportPipelinesToDocument(selection: Set<String>) -> PipelineDocument {
-        let pipelines = selection.isEmpty ? pipelines : pipelines.filter({ selection.contains($0.id )})
-        return PipelineDocument(pipelines: pipelines)
+    func exportPipelinesToDocument(selection: Set<String>, includePasswords: Bool = false) -> PipelineDocument {
+        let pipelines = pipelinesForExport(selection: selection)
+        return PipelineDocument(pipelines: pipelines, includePasswords: includePasswords)
+    }
+
+    func canExportPasswords(selection: Set<String>) -> Bool {
+        pipelinesForExport(selection: selection).contains(where: { $0.feed.type == .cctray && $0.feed.url.user(percentEncoded: false) != nil })
+    }
+
+    private func pipelinesForExport(selection: Set<String>) -> [Pipeline] {
+        selection.isEmpty ? pipelines : pipelines.filter({ selection.contains($0.id )})
     }
 
 }
