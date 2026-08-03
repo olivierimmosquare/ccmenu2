@@ -63,12 +63,12 @@ class CCTrayTests: XCTestCase {
         urlField.click()
         sheet.typeText("localhost:8086\n")
 
-        // Make sure that the path is discovered, thatthe picker shows the first project in alphabetical
-        // order, and the default display name is set
-        let projectPicker = sheet.popUpButtons["Project picker"]
+        // Make sure that the path is discovered, that the list shows the projects with the first
+        // one in alphabetical order selected, and the default display name is set
         let displayNameField = sheet.textFields["Display name field"]
         expectation(for: NSPredicate(format: "value == 'http://localhost:8086/cctray.xml'"), evaluatedWith: urlField)
-        expectation(for: NSPredicate(format: "value == 'connectfour'"), evaluatedWith: projectPicker)
+        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: sheet.staticTexts["connectfour"])
+        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: sheet.staticTexts["other-project"])
         expectation(for: NSPredicate(format: "value == 'connectfour'"), evaluatedWith: displayNameField)
         waitForExpectations(timeout: 2)
 
@@ -112,9 +112,8 @@ class CCTrayTests: XCTestCase {
         sheet.textFields["Server URL field"].click()
         sheet.typeText("http://localhost:8086/cctray.xml\n")
 
-        // Make sure that the picker shows the first project in alphabetical order
-        let projectPicker = sheet.popUpButtons["Project picker"]
-        expectation(for: NSPredicate(format: "value == 'connectfour'"), evaluatedWith: projectPicker)
+        // Make sure that the list shows the project
+        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: sheet.staticTexts["connectfour"])
         waitForExpectations(timeout: 2)
     }
 
@@ -136,9 +135,9 @@ class CCTrayTests: XCTestCase {
         sheet.textFields["Server URL field"].click()
         sheet.typeText("http://localhost:8086/cctray.xml\n")
 
-        // Make sure that the picker shows an error message containing the word "unauthorized".
-        let projectPicker = sheet.popUpButtons["Project picker"]
-        expectation(for: NSPredicate(format: "value CONTAINS 'unauthorized'"), evaluatedWith: projectPicker)
+        // Make sure that the list shows an error message containing the word "unauthorized".
+        let messageText = sheet.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'unauthorized'")).firstMatch
+        expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: messageText)
         waitForExpectations(timeout: 2)
     }
 

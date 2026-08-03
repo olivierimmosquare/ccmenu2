@@ -64,9 +64,8 @@ struct PipelineListView: View {
             viewState.selection.removeAll()
         }
         .sheet(isPresented: $viewState.addCCTrayPipelineSheetConfig.isPresented) {
-            if let p = viewState.addCCTrayPipelineSheetConfig.pipeline {
-                model.add(pipeline: p)
-            }
+            viewState.addCCTrayPipelineSheetConfig.pipelines.forEach({ model.add(pipeline: $0) })
+            viewState.addCCTrayPipelineSheetConfig.pipelines.removeAll()
         } content: {
             AddCCTrayPipelineSheet(config: $viewState.addCCTrayPipelineSheetConfig)
         }

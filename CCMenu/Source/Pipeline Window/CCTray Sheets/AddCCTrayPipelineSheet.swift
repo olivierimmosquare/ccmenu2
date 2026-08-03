@@ -19,7 +19,7 @@ struct AddCCTrayPipelineSheet: View {
             Text("Add project from CCTray feed")
                 .font(.headline)
                 .padding(.bottom)
-            Text("Enter the URL of a CCTray feed, and press return to retrieve the project list. If you receive an error message try opening the URL in a web browser. If the browser doesn't show an XML document in [cctray format](https://cctray.org/v1/) then the feed URL is incorrect.")
+            Text("Enter the URL of a CCTray feed and retrieve the project list. If you receive an error message try opening the URL in a web browser. If the browser doesn't show an XML document in [cctray format](https://cctray.org/v1/) then the feed URL is incorrect.")
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom)
 
@@ -27,24 +27,30 @@ struct AddCCTrayPipelineSheet: View {
             .padding(.bottom)
 
             Form {
-                TextField("Server:", text: $builder.feedUrl, prompt: Text("URL"))
-                    .accessibilityIdentifier("Server URL field")
-                    .autocorrectionDisabled(true)
-                    .onSubmit {
-                        if !builder.feedUrl.isEmpty {
-                            Task { await projectList.updateProjects(url: $builder.feedUrl, credential: credentialOptional) }
+                HStack {
+                    TextField("Server:", text: $builder.feedUrl, prompt: Text("URL"))
+                        .accessibilityIdentifier("Server URL field")
+                        .autocorrectionDisabled(true)
+                        .onSubmit {
+                            updateProjects()
                         }
+                    Button("Get projects", systemImage: "arrow.down.circle") {
+                        updateProjects()
                     }
-
-                Picker("Project:", selection: $projectList.selected) {
-                    ForEach(projectList.items) { p in
-                        Text(p.name).tag(p)
-                    }
+                    .accessibilityIdentifier("Get projects button")
+                    .disabled(builder.feedUrl.isEmpty)
                 }
-                .accessibilityIdentifier("Project picker")
-                .disabled(!projectList.selected.isValid)
-                .onChange(of: projectList.selected) {
-                    builder.project = projectList.selected
+
+                LabeledContent("Projects:") {
+                    List(projectList.items, selection: $projectList.selectionIds) { p in
+                        Text(p.name)
+                    }
+                    .frame(height: 120)
+                    .border(.separator)
+                }
+                .accessibilityIdentifier("Project list")
+                .onChange(of: projectList.selectionIds) {
+                    builder.projects = projectList.selectedProjects
                 }
                 .padding(.bottom)
 
@@ -55,6 +61,7 @@ struct AddCCTrayPipelineSheet: View {
                         builder.setDefaultName()
                     }
                 }
+                .disabled(projectList.selectedProjects.count > 1)
                 .padding(.bottom)
             }
 
@@ -64,17 +71,21 @@ struct AddCCTrayPipelineSheet: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 Button("Apply") {
-                    let p = builder.makePipeline(credential: credentialOptional)
-                    config.setPipeline(p)
+                    config.setPipelines(builder.makePipelines(credential: credentialOptional))
                     presentation.dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .disabled(!builder.canMakePipeline)
+                .disabled(!builder.canMakePipelines)
             }
         }
         .frame(minWidth: 400)
         .frame(idealWidth: 450)
         .padding()
+    }
+
+    private func updateProjects() {
+        guard !builder.feedUrl.isEmpty else { return }
+        Task { await projectList.updateProjects(url: $builder.feedUrl, credential: credentialOptional) }
     }
 
     private var credentialOptional: HTTPCredential? {

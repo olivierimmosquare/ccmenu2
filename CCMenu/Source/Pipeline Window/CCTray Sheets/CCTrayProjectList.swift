@@ -9,9 +9,13 @@ import SecurityInterface
 
 @MainActor
 class CCTrayProjectList: ObservableObject {
-    @Published private(set) var items = [CCTrayProject()] { didSet { selected = items[0] }}
-    @Published var selected = CCTrayProject()
+    @Published private(set) var items = [CCTrayProject()] { didSet { selectionIds = items[0].isValid ? [items[0].id] : [] }}
+    @Published var selectionIds = Set<Int>()
     var invalidServerTrust: SecTrust?
+
+    var selectedProjects: [CCTrayProject] {
+        items.filter({ selectionIds.contains($0.id) && $0.isValid })
+    }
 
     func updateProjects(url urlBinding: Binding<String>, credential: HTTPCredential?) async {
         addSchemeIfNecessary(url: urlBinding)

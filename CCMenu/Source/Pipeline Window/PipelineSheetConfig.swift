@@ -23,6 +23,10 @@ struct PipelineSheetConfig {
         }
     }
 
+    mutating func setPipelines(_ pipelines: [Pipeline]) {
+        self.pipelines = pipelines
+    }
+
     func setAppIconVisibility() {
         guard showAppIcon == .sometimes else { return }
         NSApp.hideApplicationIcon(!isPresented)

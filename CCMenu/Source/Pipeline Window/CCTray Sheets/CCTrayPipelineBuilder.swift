@@ -11,32 +11,32 @@ class CCTrayPipelineBuilder: ObservableObject {
 
     @Published var name: String = ""
     var feedUrl: String = ""
-    var project: CCTrayProject? { didSet { setDefaultName() }}
+    var projects: [CCTrayProject] = [] { didSet { setDefaultName() }}
 
     func setDefaultName() {
-        var newName = ""
-        if let project, project.isValid {
-            newName = project.name
-        }
-        name = newName
+        // A custom display name only makes sense when a single project is selected;
+        // with multiple projects each pipeline uses its project name.
+        name = (projects.count == 1) ? projects[0].name : ""
     }
-    
-    var canMakePipeline: Bool {
-        // We're not calling makePipeline, even though that would reduce some
-        // duplication, because makePipeline interacts with the keychin.
-        return (URL(string: feedUrl) != nil) && (project != nil)
+
+    var canMakePipelines: Bool {
+        // We're not calling makePipelines, even though that would reduce some
+        // duplication, because makePipelines interacts with the keychain.
+        return (URL(string: feedUrl) != nil) && !projects.isEmpty
     }
 
 
-    func makePipeline(credential: HTTPCredential?) -> Pipeline? {
-        guard var feedUrl = URL(string: feedUrl) else { return nil }
+    func makePipelines(credential: HTTPCredential?) -> [Pipeline] {
+        guard var feedUrl = URL(string: feedUrl) else { return [] }
         feedUrl = Self.applyCredential(credential, toURL: feedUrl)
-        guard let project else { return nil }
-        let feed = PipelineFeed(type: .cctray, url: feedUrl, name: project.name)
-        var p: Pipeline = Pipeline(name: name, feed: feed)
-        p.status = PipelineStatus(activity: .sleeping)
-        p.status.lastBuild = Build(result: .unknown)
-        return p
+        return projects.map({ project in
+            let displayName = (projects.count == 1 && !name.isEmpty) ? name : project.name
+            let feed = PipelineFeed(type: .cctray, url: feedUrl, name: project.name)
+            var p: Pipeline = Pipeline(name: displayName, feed: feed)
+            p.status = PipelineStatus(activity: .sleeping)
+            p.status.lastBuild = Build(result: .unknown)
+            return p
+        })
     }
 
 
