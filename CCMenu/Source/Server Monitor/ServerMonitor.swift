@@ -48,7 +48,7 @@ class ServerMonitor {
             return
         }
         lastPoll = Date()
-        await updateStatus(pipelines: model.pipelines)
+        await updateStatus(pipelines: model.pipelines, cctrayRuleFeedUrls: model.cctrayRules.map(\.feedUrl))
     }
 
     func updateStatusIfPipelineWasAdded(pipelines: [Pipeline]) {
@@ -59,9 +59,9 @@ class ServerMonitor {
         Task { await updateStatus(pipelines: Array(newPipelines)) }
     }
 
-    private func updateStatus(pipelines: [Pipeline]) async {
+    private func updateStatus(pipelines: [Pipeline], cctrayRuleFeedUrls: [URL] = []) async {
         await withTaskGroup(of: Void.self) { taskGroup in
-            self.updatePipelines_CCTray(pipelines.filter({ $0.feed.type == .cctray }), taskGroup: &taskGroup)
+            self.updatePipelines_CCTray(pipelines.filter({ $0.feed.type == .cctray }), ruleFeedUrls: cctrayRuleFeedUrls, taskGroup: &taskGroup)
             self.updatePipelines_GitHub(pipelines.filter({ $0.feed.type == .github }), taskGroup: &taskGroup)
             self.updatePipelines_GitLab(pipelines.filter({ $0.feed.type == .gitlab }), taskGroup: &taskGroup)
             await taskGroup.waitForAll()
@@ -72,24 +72,32 @@ class ServerMonitor {
     // TODO: Consider moving the following methods to the reader, with a protocol and base class
     // TODO: Consider adding a limit to the number of parallel requests (see https://stackoverflow.com/questions/70976323/)
 
-    private func updatePipelines_CCTray(_ pipelines: [Pipeline], taskGroup: inout TaskGroup<Void>) {
-        for pg in Dictionary(grouping: pipelines, by: { $0.feed.url }).values {
-            taskGroup.addTask { await self.updateCCTrayPipelines(group: pg) }
+    private func updatePipelines_CCTray(_ pipelines: [Pipeline], ruleFeedUrls: [URL], taskGroup: inout TaskGroup<Void>) {
+        var groups = Dictionary(grouping: pipelines, by: { $0.feed.url })
+        // A feed followed by a rule is read even when it has no pipeline yet,
+        // otherwise its first matching project would never be added.
+        for url in ruleFeedUrls where groups[url] == nil {
+            groups[url] = []
+        }
+        for (url, pg) in groups {
+            taskGroup.addTask { await self.updateCCTrayPipelines(feedUrl: url, group: pg) }
         }
     }
-    
-    private func updateCCTrayPipelines(group: [Pipeline]) async {
+
+    private func updateCCTrayPipelines(feedUrl: URL, group: [Pipeline]) async {
         var group = group
-        guard let pipeline = group.first else { return }
-        if !networkMonitor.isConnected && pipelineIsRemote(pipeline) {
+        if !networkMonitor.isConnected && feedUrl.host() != "localhost" {
             group = group.filter({ !pipelineHasSomeStatus($0) })
             if group.isEmpty {
                 return
             }
         }
-        let reader = CCTrayFeedReader(for: group)
+        let reader = CCTrayFeedReader(feedUrl: feedUrl, pipelines: group)
         await reader.updatePipelineStatus()
         reader.pipelines.forEach({ model.update(pipeline: $0) })
+        if let projectNames = reader.projectNames {
+            model.syncCCTrayRules(feedUrl: feedUrl, projectNames: projectNames)
+        }
     }
     
     

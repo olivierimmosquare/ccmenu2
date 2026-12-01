@@ -67,11 +67,12 @@ struct PipelineListToolbar: ToolbarContent {
             }
             .help("Edit pipeline")
             .accessibility(label: Text("Edit pipeline"))
-            .disabled(viewState.selection.count != 1)
+            // A selected rule has nothing to edit.
+            .disabled(viewState.selection.count != 1 || !model.pipelines.contains(where: { viewState.selection.contains($0.id) }))
 
             Button() {
                 withAnimation {
-                    viewState.selection.forEach({ model.remove(pipelineId: $0) })
+                    viewState.selection.forEach({ model.remove(itemId: $0) })
                     viewState.selection.removeAll()
                 }
             } label: {

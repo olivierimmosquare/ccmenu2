@@ -29,6 +29,7 @@ enum AppIconVisibility: String, CaseIterable, Identifiable {
 enum DefaultsKey: String {
     case
     pipelineList = "pipelines",
+    cctrayRuleList = "cctrayRules",
     pollInterval = "PollInterval",
     pollIntervalLowData = "PollIntervalLowData",
     acceptInvalidCerts = "AcceptInvalidCerts",

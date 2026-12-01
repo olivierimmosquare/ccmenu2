@@ -9,10 +9,18 @@ import Foundation
 struct CCTrayProject: Identifiable, Hashable {
     var id: Int
     var name: String
+    /// Set for the entry that stands for every project on a branch, see `CCTrayRule`.
+    var ruleBranch: String?
 
     init(name: String) {
         self.id = name.hashValue
         self.name = name
+    }
+
+    init(ruleBranch: String) {
+        self.name = "*" + CCTrayRule.separator + ruleBranch
+        self.id = name.hashValue
+        self.ruleBranch = ruleBranch
     }
 
     init(message: String) {

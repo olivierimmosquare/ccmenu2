@@ -9,12 +9,23 @@ import SecurityInterface
 
 @MainActor
 class CCTrayProjectList: ObservableObject {
-    @Published private(set) var items = [CCTrayProject()] { didSet { selectionIds = items[0].isValid ? [items[0].id] : [] }}
+    // Preselects the first project, never a rule entry, which would add every
+    // project of a branch to someone who only wanted one.
+    @Published private(set) var items = [CCTrayProject()] { didSet { selectionIds = firstProject.map({ [$0.id] }) ?? [] }}
     @Published var selectionIds = Set<Int>()
     var invalidServerTrust: SecTrust?
 
     var selectedProjects: [CCTrayProject] {
         items.filter({ selectionIds.contains($0.id) && $0.isValid })
+    }
+
+    /// The names of the projects in the feed, without the rule entries.
+    var projectNames: [String] {
+        items.filter({ $0.isValid && $0.ruleBranch == nil }).map(\.name)
+    }
+
+    private var firstProject: CCTrayProject? {
+        items.first(where: { $0.isValid && $0.ruleBranch == nil })
     }
 
     func updateProjects(url urlBinding: Binding<String>, credential: HTTPCredential?) async {
@@ -90,7 +101,8 @@ class CCTrayProjectList: ObservableObject {
         }
         var list = parser.projectList.compactMap({ $0["name"] }).map({ CCTrayProject(name: $0) })
         list.sort(by: { r1, r2 in r1.name.lowercased().compare(r2.name.lowercased()) == .orderedAscending })
-        return list
+        let rules = CCTrayRule.sharedBranches(inProjectNames: list.map(\.name)).map({ CCTrayProject(ruleBranch: $0) })
+        return rules + list
     }
 
 }

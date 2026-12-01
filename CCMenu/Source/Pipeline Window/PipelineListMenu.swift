@@ -36,10 +36,10 @@ struct PipelineListMenu: View {
                 viewState.editPipelineSheetConfig.setPipeline(p)
                 viewState.editPipelineSheetConfig.isPresented = true
             }
-            .disabled(contextSelection.count != 1)
+            .disabled(contextSelection.count != 1 || !model.pipelines.contains(where: { contextSelection.contains($0.id) }))
             Button("Remove") {
                 withAnimation {
-                    contextSelection.forEach({ model.remove(pipelineId: $0) })
+                    contextSelection.forEach({ model.remove(itemId: $0) })
                     viewState.selection = viewState.selection.subtracting(contextSelection)
                 }
            }

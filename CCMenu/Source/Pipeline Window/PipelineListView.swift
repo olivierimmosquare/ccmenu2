@@ -41,8 +41,22 @@ struct PipelineListView: View {
             }
             .onDelete { indexSet in
                 withAnimation {
-                    model.pipelines.remove(atOffsets: indexSet)
+                    // Through the model, so that rules record the exclusion.
+                    indexSet.map({ model.pipelines[$0].id }).forEach({ model.remove(pipelineId: $0) })
                     viewState.selection.removeAll()
+                }
+            }
+            if !model.cctrayRules.isEmpty {
+                Section("Branches kept in sync") {
+                    ForEach(model.cctrayRules) { rule in
+                        CCTrayRuleRow(rule: rule, pipelineCount: model.pipelines.filter({ rule.covers($0) }).count)
+                    }
+                    .onDelete { indexSet in
+                        withAnimation {
+                            indexSet.map({ model.cctrayRules[$0].id }).forEach({ model.remove(cctrayRuleId: $0) })
+                            viewState.selection.removeAll()
+                        }
+                    }
                 }
             }
         }
@@ -60,10 +74,12 @@ struct PipelineListView: View {
         .onDeleteCommand() {
             // TODO: consider adding a confirmation dialog depending on the number of selected items
             // TODO: the following lines are duplicated from the toolbar. Make that "send" an onDeleteCommand?
-            viewState.selection.forEach({ model.remove(pipelineId: $0) })
+            viewState.selection.forEach({ model.remove(itemId: $0) })
             viewState.selection.removeAll()
         }
         .sheet(isPresented: $viewState.addCCTrayPipelineSheetConfig.isPresented) {
+            viewState.addCCTrayPipelineSheetConfig.cctrayRules.forEach({ model.add(cctrayRule: $0) })
+            viewState.addCCTrayPipelineSheetConfig.cctrayRules.removeAll()
             viewState.addCCTrayPipelineSheetConfig.pipelines.forEach({ model.add(pipeline: $0) })
             viewState.addCCTrayPipelineSheetConfig.pipelines.removeAll()
         } content: {
@@ -131,6 +147,31 @@ struct PipelineListView: View {
         .environmentObject(glAuthenticator)
     }
 
+}
+
+
+struct CCTrayRuleRow: View {
+    var rule: CCTrayRule
+    var pipelineCount: Int
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(rule.pattern)
+                .font(.headline)
+            Text(details)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var details: String {
+        var parts = [rule.feedUrl.host() ?? rule.feedUrl.absoluteString]
+        parts.append(pipelineCount == 1 ? "1 pipeline" : "\(pipelineCount) pipelines")
+        if !rule.excludedProjects.isEmpty {
+            parts.append("\(rule.excludedProjects.count) excluded")
+        }
+        return parts.joined(separator: " · ")
+    }
 }
 
 

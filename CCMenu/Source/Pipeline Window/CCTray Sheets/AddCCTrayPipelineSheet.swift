@@ -43,7 +43,17 @@ struct AddCCTrayPipelineSheet: View {
 
                 LabeledContent("Projects:") {
                     List(projectList.items, selection: $projectList.selectionIds) { p in
-                        Text(p.name)
+                        if p.ruleBranch != nil {
+                            HStack {
+                                Text(p.name)
+                                Spacer()
+                                Text("all projects, kept in sync")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .help("Adds every project on this branch, and later the projects that appear on it in the feed.")
+                        } else {
+                            Text(p.name)
+                        }
                     }
                     .frame(height: 120)
                     .border(.separator)
@@ -61,7 +71,7 @@ struct AddCCTrayPipelineSheet: View {
                         builder.setDefaultName()
                     }
                 }
-                .disabled(projectList.selectedProjects.count > 1)
+                .disabled(projectList.selectedProjects.count > 1 || projectList.selectedProjects.contains(where: { $0.ruleBranch != nil }))
                 .padding(.bottom)
             }
 
@@ -71,7 +81,10 @@ struct AddCCTrayPipelineSheet: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 Button("Apply") {
-                    config.setPipelines(builder.makePipelines(credential: credentialOptional))
+                    builder.availableProjectNames = projectList.projectNames
+                    let result = builder.makePipelinesAndRules(credential: credentialOptional)
+                    config.setPipelines(result.pipelines)
+                    config.cctrayRules = result.rules
                     presentation.dismiss()
                 }
                 .keyboardShortcut(.defaultAction)

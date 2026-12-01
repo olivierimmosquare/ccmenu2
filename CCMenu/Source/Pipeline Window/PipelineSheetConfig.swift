@@ -10,6 +10,7 @@ struct PipelineSheetConfig {
     @AppStorage(.showAppIcon) var showAppIcon: AppIconVisibility = .sometimes
     var isPresented: Bool = false { didSet { setAppIconVisibility() } }
     var pipelines: [Pipeline] = []
+    var cctrayRules: [CCTrayRule] = []
 
 
     var pipeline: Pipeline? {

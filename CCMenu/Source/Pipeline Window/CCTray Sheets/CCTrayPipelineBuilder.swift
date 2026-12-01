@@ -12,11 +12,13 @@ class CCTrayPipelineBuilder: ObservableObject {
     @Published var name: String = ""
     var feedUrl: String = ""
     var projects: [CCTrayProject] = [] { didSet { setDefaultName() }}
+    /// All projects of the feed, which the selected rule entries are matched against.
+    var availableProjectNames: [String] = []
 
     func setDefaultName() {
         // A custom display name only makes sense when a single project is selected;
-        // with multiple projects each pipeline uses its project name.
-        name = (projects.count == 1) ? projects[0].name : ""
+        // with multiple projects, or a rule, each pipeline uses its project name.
+        name = (projects.count == 1 && projects[0].ruleBranch == nil) ? projects[0].name : ""
     }
 
     var canMakePipelines: Bool {
@@ -27,16 +29,35 @@ class CCTrayPipelineBuilder: ObservableObject {
 
 
     func makePipelines(credential: HTTPCredential?) -> [Pipeline] {
-        guard var feedUrl = URL(string: feedUrl) else { return [] }
+        makePipelinesAndRules(credential: credential).pipelines
+    }
+
+    /// Each selected rule entry yields a rule and, right away, the pipelines of
+    /// the projects it matches; the model adds later ones as they appear.
+    func makePipelinesAndRules(credential: HTTPCredential?) -> (pipelines: [Pipeline], rules: [CCTrayRule]) {
+        guard var feedUrl = URL(string: feedUrl) else { return ([], []) }
         feedUrl = Self.applyCredential(credential, toURL: feedUrl)
-        return projects.map({ project in
-            let displayName = (projects.count == 1 && !name.isEmpty) ? name : project.name
-            let feed = PipelineFeed(type: .cctray, url: feedUrl, name: project.name)
-            var p: Pipeline = Pipeline(name: displayName, feed: feed)
-            p.status = PipelineStatus(activity: .sleeping)
-            p.status.lastBuild = Build(result: .unknown)
-            return p
-        })
+        var pipelines: [Pipeline] = []
+        var rules: [CCTrayRule] = []
+        let sharedSegments = CCTrayRule.sharedLeadingSegments(inProjectNames: availableProjectNames)
+        for project in projects {
+            if let branch = project.ruleBranch {
+                let rule = CCTrayRule(feedUrl: feedUrl, branch: branch)
+                rules.append(rule)
+                pipelines += availableProjectNames
+                    .filter({ rule.matches(projectName: $0) })
+                    .map({ name in
+                        let displayName = CCTrayRule.displayName(ofProjectName: name, droppingLeadingSegments: sharedSegments)
+                        return Pipeline.cctrayPipeline(name: displayName, feedUrl: feedUrl, projectName: name)
+                    })
+            } else {
+                let displayName = (projects.count == 1 && !name.isEmpty) ? name : project.name
+                pipelines.append(Pipeline.cctrayPipeline(name: displayName, feedUrl: feedUrl, projectName: project.name))
+            }
+        }
+        var seenIds = Set<String>()
+        pipelines = pipelines.filter({ seenIds.insert($0.id).inserted })
+        return (pipelines, rules)
     }
 
 

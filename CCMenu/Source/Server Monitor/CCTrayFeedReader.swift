@@ -30,15 +30,26 @@ enum CCTrayFeedReaderError: LocalizedError {
 class CCTrayFeedReader {
 
     private(set) var pipelines: [Pipeline]
+    private let feedUrl: URL
+    /// The names of all projects in the feed, nil until the feed was read successfully.
+    private(set) var projectNames: [String]?
 
     init(for pipelines: [Pipeline]) {
+        // All pipelines have the same URL.
+        self.feedUrl = pipelines[0].feed.url
         self.pipelines = pipelines
     }
-    
+
+    /// The pipelines may be empty: a feed followed by a CCTray rule is read
+    /// even when none of its projects has a pipeline yet.
+    init(feedUrl: URL, pipelines: [Pipeline]) {
+        self.feedUrl = feedUrl
+        self.pipelines = pipelines
+    }
+
     func updatePipelineStatus() async {
         do {
-            // All pipelines have the same URL.
-            let request = try requestForFeed(feed: pipelines[0].feed)
+            let request = try requestForFeed(feed: PipelineFeed(type: .cctray, url: feedUrl))
             #if DEBUG
             debugPrint(Date(), "fetching", request.url ?? "")
             #endif
@@ -70,6 +81,7 @@ class CCTrayFeedReader {
         }
         let parser = CCTrayResponseParser()
         try parser.parseResponse(data)
+        projectNames = parser.projectList.compactMap({ $0["name"] })
         for p in self.pipelines {
             guard let name = p.feed.name else { throw CCTrayFeedReaderError.noProjectName }
             let status = parser.pipelineStatus(name: name)
